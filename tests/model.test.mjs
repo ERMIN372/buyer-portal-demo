@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {stages, summarize, money} from '../docs/model.mjs';
+const data=JSON.parse(readFileSync(new URL('../docs/assets/order.json',import.meta.url)));
+test('all supplied lines reconcile in integer kopecks',()=>{const r=summarize(data,1);assert.equal(r.items.length,10); assert.equal(r.matched,9);assert.equal(r.pending,1);assert.equal(r.total,13178600);assert.equal(r.total,data.totalKopecks);for(const i of r.items.filter(i=>i.status==='matched'))assert.equal(i.lineTotalKopecks,i.quantity*i.unitPriceKopecks);});
+test('unmatched item missing price is not zero',()=>{const i=summarize(data,1).items.find(x=>x.status==='pending');assert.equal(i.unitPriceKopecks,null);assert.equal(i.lineTotalKopecks,null);assert.equal(money(i.lineTotalKopecks),'—');});
+test('received has no offers and does not mutate data',()=>{const r=summarize(data,0); assert.equal(r.total,0);assert.equal(r.matched,0);assert.equal(r.pending,10);assert.ok(r.items.every(i=>i.supplierName===null));assert.equal(summarize(data,1).matched,9);});
+test('accepting partial offer does not invent a match or collect payment',()=>{assert.equal(stages.length,4);assert.equal(summarize(data,3).pending,1);assert.equal(data.paymentStatus,'unpaid');});
+test('supplied invoice included',()=>{assert.equal(readFileSync(new URL('../docs/assets/invoice-demo.pdf',import.meta.url)).subarray(0,5).toString(),'%PDF-');});
